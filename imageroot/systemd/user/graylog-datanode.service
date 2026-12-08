@@ -1,0 +1,38 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman graylog-datanode.service
+BindsTo=graylog.service
+After=graylog.service mongodb-app.service
+Before=graylog-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/datanode.env
+# Holds DATANODE_PASSWORD_SECRET: never written to Redis
+EnvironmentFile=%S/state/passwords.env
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+# With an external OpenSearch backend (state/environment OPENSEARCH_BACKEND)
+# this unit is stopped instead, so no RAM is spent on an unused Data Node
+ExecStartPre=/bin/rm -f %t/graylog-datanode.pid %t/graylog-datanode.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/graylog-datanode.pid \
+    --cidfile %t/graylog-datanode.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/graylog.pod-id --replace -d --name graylog-datanode \
+    --ulimit memlock=-1 --ulimit nofile=65536:65536 \
+    --env=GRAYLOG_DATANODE_PASSWORD_SECRET \
+    --volume datanode-data:/var/lib/graylog-datanode:Z \
+    ${GRAYLOG_DATANODE_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/graylog-datanode.ctr-id -t 20
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/graylog-datanode.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/graylog-datanode.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,32 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman mongodb-app.service
+BindsTo=graylog.service
+After=graylog.service
+Before=graylog-app.service graylog-datanode.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/mongodb-app.pid %t/mongodb-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/mongodb-app.pid \
+    --cidfile %t/mongodb-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/graylog.pod-id --replace -d --name mongodb-app \
+    --volume mongodb-data:/data/db:Z \
+    ${MONGO_IMAGE}
+ExecStartPost=/usr/bin/bash -c 'until podman exec mongodb-app mongosh --quiet --eval "db.runCommand({ping: 1})" >/dev/null 2>&1; do sleep 2; done'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/mongodb-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/mongodb-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/mongodb-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

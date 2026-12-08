@@ -12,4 +12,6 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-systemctl --user try-restart kickstart.service
+if systemctl --user -q is-active graylog.service; then
+    systemctl --user restart graylog.service mongodb-app.service graylog-datanode.service graylog-app.service
+fi

@@ -1,0 +1,35 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman graylog-app.service
+BindsTo=graylog.service
+After=graylog.service mongodb-app.service graylog-datanode.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/graylog.env
+# Holds GRAYLOG_PASSWORD_SECRET and the admin password hash: never in Redis
+EnvironmentFile=%S/state/passwords.env
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=10
+TimeoutStopSec=120
+ExecStartPre=/bin/rm -f %t/graylog-app.pid %t/graylog-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/graylog-app.pid \
+    --cidfile %t/graylog-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/graylog.pod-id --replace -d --name graylog-app \
+    --env=GRAYLOG_PASSWORD_SECRET --env=GRAYLOG_ROOT_PASSWORD_SHA2 \
+    --volume graylog-data:/usr/share/graylog/data:Z \
+    ${GRAYLOG_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/graylog-app.ctr-id -t 20
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/graylog-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/graylog-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

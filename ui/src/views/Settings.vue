@@ -23,16 +23,62 @@
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
-            <cv-text-input
-              :label="$t('settings.kickstart_fqdn')"
-              placeholder="kickstart.example.org"
+            <NsTextInput
+              :label="$t('settings.graylog_fqdn')"
+              placeholder="graylog.example.org"
               v-model.trim="host"
               class="mg-bottom"
               :invalid-message="$t(error.host)"
               :disabled="loading.getConfiguration || loading.configureModule"
               ref="host"
-            >
-            </cv-text-input>
+            />
+            <NsTextInput
+              type="number"
+              v-if="opensearchBackend === 'builtin'"
+              :label="$t('settings.datanode_heap')"
+              :helperText="$t('settings.datanode_heap_hint')"
+              v-model.trim="heapMb"
+              class="mg-bottom"
+              :invalid-message="$t(error.heapMb)"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              ref="heapMb"
+            />
+            <!-- search backend: the built-in Data Node or an ns8-opensearch module -->
+            <cv-radio-group :vertical="true" class="mg-bottom">
+              <div class="mg-bottom-sm">
+                {{ $t("settings.search_backend") }}
+              </div>
+              <cv-radio-button
+                :label="$t('settings.backend_builtin')"
+                value="builtin"
+                v-model="opensearchBackend"
+              />
+              <cv-radio-button
+                :label="$t('settings.backend_external')"
+                value="external"
+                v-model="opensearchBackend"
+              />
+            </cv-radio-group>
+            <NsComboBox
+              v-if="opensearchBackend === 'external'"
+              v-model="opensearchProvider"
+              :title="$t('settings.opensearch_provider')"
+              :label="$t('settings.select_opensearch')"
+              :options="opensearchProviderOptions"
+              :invalid-message="$t(error.opensearch_provider)"
+              :disabled="stillLoading"
+              class="mg-bottom"
+              ref="opensearch_provider"
+            />
+            <NsComboBox
+              v-model="userDomain"
+              :title="$t('settings.user_domain')"
+              :label="$t('settings.select_user_domain')"
+              :options="userDomainOptions"
+              :disabled="stillLoading"
+              class="mg-bottom"
+              ref="user_domain"
+            />
             <NsToggle
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
@@ -80,7 +126,7 @@
                 />
               </cv-column>
             </cv-row>
-            <cv-toggle
+            <NsToggle
               value="httpToHttps"
               :label="$t('settings.http_to_https')"
               v-model="isHttpToHttpsEnabled"
@@ -93,14 +139,7 @@
               <template slot="text-right">{{
                 $t("settings.enabled")
               }}</template>
-            </cv-toggle>
-            <!-- advanced options -->
-            <cv-accordion ref="accordion" class="maxwidth mg-bottom">
-              <cv-accordion-item :open="toggleAccordion[0]">
-                <template slot="title">{{ $t("settings.advanced") }}</template>
-                <template slot="content"> </template>
-              </cv-accordion-item>
-            </cv-accordion>
+            </NsToggle>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -189,6 +228,12 @@ export default {
       validationErrorDetails: [],
       urlCheckInterval: null,
       host: "",
+      heapMb: "1024",
+      opensearchBackend: "builtin",
+      opensearchProvider: "",
+      opensearchProviders: [],
+      userDomain: "",
+      userDomains: [],
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
@@ -201,6 +246,8 @@ export default {
         getConfiguration: "",
         configureModule: "",
         host: "",
+        heapMb: "",
+        opensearch_provider: "",
         lets_encrypt: "",
         http2https: "",
         getStatus: false,
@@ -209,6 +256,26 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    opensearchProviderOptions() {
+      return this.opensearchProviders.map((provider) => ({
+        name: provider.module,
+        label: `${provider.label} (${provider.module})`,
+        value: provider.id,
+      }));
+    },
+    userDomainOptions() {
+      const options = this.userDomains.map((domain) => ({
+        name: domain,
+        label: domain,
+        value: domain,
+      }));
+      options.unshift({
+        name: "local",
+        label: this.$t("settings.local_users_only"),
+        value: "",
+      });
+      return options;
+    },
     stillLoading() {
       return (
         this.loading.getConfiguration ||
@@ -322,6 +389,11 @@ export default {
     getConfigurationCompleted(taskContext, taskResult) {
       const config = taskResult.output;
       this.host = config.host;
+      this.heapMb = String(config.datanode_heap_mb);
+      this.opensearchBackend = config.opensearch_backend;
+      this.opensearchProviders = config.opensearch_providers || [];
+      this.userDomains = config.user_domains || [];
+      this.userDomain = config.user_domain;
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
@@ -340,6 +412,18 @@ export default {
         if (isValidationOk) {
           this.focusElement("host");
         }
+        isValidationOk = false;
+      }
+      if (this.opensearchBackend === "external" && !this.opensearchProvider) {
+        this.error.opensearch_provider = "common.required";
+        isValidationOk = false;
+      }
+      const heap = parseInt(this.heapMb, 10);
+      if (
+        this.opensearchBackend === "builtin" &&
+        (isNaN(heap) || heap < 512 || heap > 8192)
+      ) {
+        this.error.heapMb = "settings.heap_range";
         isValidationOk = false;
       }
       return isValidationOk;
@@ -398,6 +482,13 @@ export default {
           action: taskAction,
           data: {
             host: this.host,
+            datanode_heap_mb: parseInt(this.heapMb, 10),
+            opensearch_backend: this.opensearchBackend,
+            opensearch_provider:
+              this.opensearchBackend === "external"
+                ? this.opensearchProvider
+                : "",
+            user_domain: this.userDomain,
             lets_encrypt: this.isLetsEncryptEnabled,
             http2https: this.isHttpToHttpsEnabled,
           },

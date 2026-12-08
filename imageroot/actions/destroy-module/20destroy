@@ -1,1 +1,32 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2023 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Remove the Traefik route
+
+import json
+import os
+import sys
+
+import agent
+import agent.tasks
+
+json.load(sys.stdin)
+
+if not os.environ.get("TRAEFIK_HOST"):
+    sys.exit(0)  # never configured: no route
+
+traefik_id = agent.resolve_agent_id('traefik@node')
+if traefik_id is None:
+    sys.exit(2)
+
+if agent.get_route(os.environ['MODULE_ID']):
+    response = agent.tasks.run(
+        agent_id=traefik_id,
+        action='delete-route',
+        data={'instance': os.environ['MODULE_ID']},
+    )
+    agent.assert_exp(response['exit_code'] == 0)
