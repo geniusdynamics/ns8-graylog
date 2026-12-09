@@ -26,7 +26,6 @@ Check if the ingestion ports are published
     Should Be Equal As Integers    ${rc}  0
     ${env} =    Evaluate    dict(line.split("=", 1) for line in """${output}""".strip().splitlines())    modules=json
     ${sockets} =    Execute Command    ss -lntu
-    ...    return_rc=True
     FOR    ${port}    IN    ${env}[TCP_PORT_SYSLOG]    ${env}[UDP_PORT_SYSLOG]    ${env}[TCP_PORT_GELF]    ${env}[UDP_PORT_GELF]
         Should Contain    ${sockets}    :${port}${SPACE}
     END
