@@ -6,35 +6,42 @@
 #
 
 import json
+import os
+import pathlib
 import sys
+
 import agent
 
-# Try to parse the stdin as JSON.
-# If parsing fails, output everything to stderr
 data = json.load(sys.stdin)
-# Setup default values
-host = data.get("host")
+
+host = data["host"].strip()
 h2hs = data.get("http2https", True)
+heap = data.get("datanode_heap_mb", 1024)
+backend = data.get("opensearch_backend", "builtin")
 
 agent.set_env("TRAEFIK_HOST", host)
 agent.set_env("TRAEFIK_HTTP2HTTPS", h2hs)
+agent.set_env("DATANODE_HEAP_MB", heap)
+agent.set_env("OPENSEARCH_BACKEND", backend)
 
+try:
+    tz = str(pathlib.Path("/etc/localtime").resolve().relative_to("/usr/share/zoneinfo"))
+except ValueError:
+    tz = "UTC"
 
-#This is specific to you module, so you need to change it accordingly.
-# we read a json stdin {"vars1":true, "var2":"foo", "vars3": 3} and we writ it to .config/state/environment
-# Upper case to set environment variable and minor case to read from stdin
+# Graylog server settings (its own GRAYLOG_* configuration)
+agent.write_envfile("graylog.env", {
+    "GRAYLOG_HTTP_BIND_ADDRESS": "0.0.0.0:9000",
+    "GRAYLOG_HTTP_EXTERNAL_URI": f"https://{host}/",
+    "GRAYLOG_MONGODB_URI": "mongodb://127.0.0.1:27017/graylog",
+    "GRAYLOG_NODE_ID_FILE": "/usr/share/graylog/data/data/node-id",
+    "GRAYLOG_ROOT_TIMEZONE": tz,
+})
 
-# this values must exists in the json stdin
-# agent.set_env("MAIL_SERVER", data["mail_server"])
-# agent.set_env("LDAP_DOMAIN", data["ldap_domain"])
-
-# you can add default values for the following variables
-# agent.set_env("MAIL_DOMAIN",data.get("mail_domain",""))
-# agent.set_env("WOWORKERSCOUNT",data.get("workers_count",3))
-# agent.set_env("AUXILIARYACCOUNT",data.get("auxiliary_account",True))
-# agent.set_env("ACTIVESYNC",data.get("activesync",False))
-
-
-# Make sure everything is saved inside the environment file
-# just before starting systemd unit
-#agent.dump_env()
+# Data Node settings: OpenSearch runs inside it
+agent.write_envfile("datanode.env", {
+    "GRAYLOG_DATANODE_NODE_ID_FILE": "/var/lib/graylog-datanode/node-id",
+    "GRAYLOG_DATANODE_MONGODB_URI": "mongodb://127.0.0.1:27017/graylog",
+    "GRAYLOG_DATANODE_OPENSEARCH_HEAP": f"{heap}m",
+    "GRAYLOG_DATANODE_SINGLE_NODE_ONLY": "true",
+})

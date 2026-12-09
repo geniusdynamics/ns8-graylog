@@ -9,18 +9,28 @@
 # Read configuration
 #
 
+import json
 import os
 import sys
-import json
+
 import agent
 
-# Prepare return variable
 config = {}
+config["host"] = os.getenv("TRAEFIK_HOST", "")
+config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS", "True") == "True"
+config["lets_encrypt"] = agent.get_route(os.environ["MODULE_ID"]).get("lets_encrypt", False)
+config["datanode_heap_mb"] = int(os.getenv("DATANODE_HEAP_MB", "1024"))
+config["opensearch_backend"] = os.getenv("OPENSEARCH_BACKEND", "builtin")
+config["user_domain"] = os.getenv("USER_DOMAIN", "")
 
-# Read current configuration from the environment file
-config["host"] = os.getenv("TRAEFIK_HOST","")
-config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
-config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
+# Discover the OpenSearch providers (ns8-opensearch) and the user domains
+rdb = agent.redis_connect(use_replica=True)
+config["opensearch_providers"] = [
+    {"id": p.get("module_uuid", ""), "module": p.get("module_id", ""), "label": p.get("ui_name") or p.get("module_id", "")}
+    for p in agent.list_service_providers(rdb, "opensearch", "tcp")
+    if p.get("module_uuid")
+]
+from agent.ldapproxy import Ldapproxy
+config["user_domains"] = sorted(Ldapproxy().get_domains_list())
 
-# Dump the configuration to stdout
 json.dump(config, fp=sys.stdout)

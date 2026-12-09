@@ -5,7 +5,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+# Runs before Restic. Graylog keeps its state in MongoDB (a live WiredTiger
+# database, backed up as a volume for now) and in the Data Node indexes.
+# A mongodump-based dump is a follow-up.
+
 set -e
 
-echo "Dumping kickstart postgres database"
-podman exec postgresql-app pg_dump -U postgres --format=c  kickstart > kickstart.pg_dump
+if ! systemctl --user -q is-active graylog.service; then
+    exit 0
+fi
+
+echo "Graylog is running: the volumes are saved as they are" >&2

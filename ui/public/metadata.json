@@ -1,19 +1,22 @@
 {
-  "name": "kickstart",
+  "name": "graylog",
   "description": {
-    "en": "My kickstart module"
+    "en": "Graylog is a centralized logging platform: collect, index and search logs from your whole infrastructure in one place."
   },
-  "categories": [],
+  "categories": [
+    "monitoring",
+    "logs"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.ke"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://go2docs.graylog.org/",
+    "bug_url": "https://github.com/geniusdynamics/ns8-graylog/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-graylog"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/graylog"
 }

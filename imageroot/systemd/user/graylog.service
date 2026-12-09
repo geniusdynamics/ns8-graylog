@@ -1,0 +1,36 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Pod of the Graylog instance: Graylog server, MongoDB and the Graylog Data
+# Node (OpenSearch). The web UI and API are published on loopback; Traefik
+# exposes them with TLS. The Data Node and MongoDB are internal to the pod.
+#
+
+[Unit]
+Description=Podman graylog.service
+Requires=mongodb-app.service graylog-datanode.service graylog-app.service
+Before=mongodb-app.service graylog-datanode.service graylog-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=-%S/state/environment
+Restart=always
+TimeoutStopSec=120
+ExecStartPre=/bin/rm -f %t/graylog.pid %t/graylog.pod-id
+ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/graylog.pid \
+    --pod-id-file %t/graylog.pod-id \
+    --name graylog \
+    --publish 127.0.0.1:${TCP_PORT}:9000 \
+    $GRAYLOG_PUBLISH_INGEST \
+    --replace
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/graylog.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/graylog.pod-id -t 20
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/graylog.pod-id
+PIDFile=%t/graylog.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 set -e
@@ -9,9 +9,16 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-# If the control reaches this step, the service can be enabled and started
+# If the control reaches this step, the services can be enabled and started
+# List every service: restarting the pod alone does not start its children
+systemctl --user enable graylog.service
 
-touch smarthost.env
+if [ "${OPENSEARCH_BACKEND:-builtin}" = "external" ]; then
+    # The external OpenSearch module holds the indexes: no local Data Node
+    systemctl --user stop graylog-datanode.service 2>/dev/null || true
+    systemctl --user disable graylog-datanode.service 2>/dev/null || true
+else
+    systemctl --user enable graylog-datanode.service
+fi
 
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+systemctl --user restart graylog.service mongodb-app.service graylog-datanode.service graylog-app.service

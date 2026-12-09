@@ -1,13 +1,14 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure graylog",
+    "$id": "http://nethserver.org/json-schema/task/input/graylog/configure-module",
+    "description": "Configure graylog",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "graylog.domain.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "datanode_heap_mb": 1024
         }
     ],
     "type": "object",
@@ -17,7 +18,7 @@
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'graylog.domain.org'",
             "format": "hostname",
             "pattern": "\\."
         },
@@ -30,6 +31,32 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "datanode_heap_mb": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 8192,
+            "title": "Data Node heap",
+            "description": "Memory of the built-in OpenSearch Data Node, in MB"
+        },
+        "opensearch_backend": {
+            "type": "string",
+            "enum": [
+                "builtin",
+                "external"
+            ],
+            "title": "Search backend",
+            "description": "Built-in Graylog Data Node, or an external OpenSearch module"
+        },
+        "opensearch_provider": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "module_uuid of the ns8-opensearch provider (external backend)"
+        },
+        "user_domain": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "NS8 user domain (AD or LDAP) whose users sign in to Graylog"
         }
     }
 }

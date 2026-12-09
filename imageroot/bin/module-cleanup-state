@@ -5,4 +5,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-rm -vf kickstart.pg_dump
+# Nothing to remove: the backup saves the volumes directly
+exit 0

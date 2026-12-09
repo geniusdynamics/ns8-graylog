@@ -1,11 +1,11 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
+    "title": "Get graylog settings",
+    "$id": "http://nethserver.org/json-schema/task/input/graylog/get-configuration",
+    "description": "Get graylog settings",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "graylog.domain.org",
             "http2https": true,
             "lets_encrypt": true
         }
@@ -19,7 +19,7 @@
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'graylog.domain.org'",
             "format": "idn-hostname"
         },
         "lets_encrypt": {
@@ -31,6 +31,44 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "datanode_heap_mb": {
+            "type": "integer",
+            "title": "Data Node heap",
+            "description": "Memory of the built-in OpenSearch Data Node, in MB"
+        },
+        "opensearch_backend": {
+            "type": "string",
+            "enum": [
+                "builtin",
+                "external"
+            ]
+        },
+        "user_domain": {
+            "type": "string"
+        },
+        "opensearch_providers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "user_domains": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
         }
     }
 }
