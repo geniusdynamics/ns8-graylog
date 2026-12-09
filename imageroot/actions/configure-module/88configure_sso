@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Optional single sign-on for the Graylog web interface through an NS8
+# identity provider: register the OIDC client on the IdP and save the
+# oauth2-proxy settings in state/oidc.env (see imageroot/pypkg/graylog_sso.py).
+
+import json
+import sys
+
+import agent
+import graylog_sso
+
+data = json.load(sys.stdin)
+config = graylog_sso.resolve(data.get("sso") or {}, apply=True)
+if config.get("enabled"):
+    graylog_sso.save({key: config[key] for key in (
+        "PROVIDER", "PROVIDER_MODULE", "DOMAIN", "ISSUER_URL", "HOST", "COOKIE_SECRET",
+        "CLIENT_ID", "CLIENT_SECRET")})
+agent.set_env("SSO_ENABLED", "true" if config.get("enabled") else "false")
+# Identifiers only (no secret): replayed by restore and clone
+agent.set_env("SSO_PROVIDER", config.get("PROVIDER", ""))
+agent.set_env("SSO_DOMAIN", config.get("DOMAIN", ""))

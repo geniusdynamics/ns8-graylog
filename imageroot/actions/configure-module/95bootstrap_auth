@@ -8,18 +8,17 @@
 # After startup, configure what Graylog only accepts at run time:
 #  - the Data Node preflight (CA, certificate provisioning, renewal policy), when
 #    the built-in backend is used and it is not configured yet;
-#  - the LDAP/AD authentication service for the selected NS8 user domain.
-# Both calls are idempotent and need the root admin password, which is kept in
-# state/passwords.env.
+#  - the LDAP/AD authentication service for the selected NS8 user domain;
+#  - the log ingestion inputs (syslog, GELF, Beats);
+#  - trusted header authentication, for the oauth2-proxy single sign-on.
+# Every call is idempotent. The admin password comes from state/passwords.env.
 
 import base64
-import http.cookiejar
 import json
 import os
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 
 import agent
@@ -31,17 +30,17 @@ admin_password = passwords.get("GRAYLOG_INITIAL_ADMIN_PASSWORD", "")
 base_url = "http://127.0.0.1:" + os.environ["TCP_PORT"]
 
 
-def api(path, method="GET", body=None, password=None, opener=None, attempts=6):
+def api(path, method="GET", body=None, password=None, attempts=6):
     password = password if password is not None else admin_password
     data = None
-    headers = {}
+    headers = {"X-Requested-By": "ns8-graylog"}
     if body is not None:
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     if password is not None:
         token = base64.b64encode(f"admin:{password}".encode()).decode()
         headers["Authorization"] = "Basic " + token
-    opener = opener or urllib.request.build_opener()
+    opener = urllib.request.build_opener()
     for attempt in range(attempts):
         req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
         try:
@@ -80,16 +79,16 @@ def max_map_count_ok():
 
 
 def preflight():
-    """Configure the Data Node once; returns True when it was just configured."""
+    """Configure the Data Node once; returns True when it was just started."""
     if os.environ.get("DATANODE_ENABLED", "true") != "true":
         return False
     code, nodes = api("/api/data_nodes")
     if code == 200 and nodes and all(n.get("status") in ("PROVISIONED", "CONNECTED") for n in nodes):
         return False
-    # The first start runs the preflight (an initial setup) until it completes:
-    # its admin password is generated then, not read from root_password_sha2.
-    # Create the CA, provision the Data Node certificates, set the renewal
-    # policy, then finish the setup, which restarts Graylog as the server.
+    # The first start runs the preflight until it completes: its admin password
+    # is generated then, not read from root_password_sha2. Create the CA,
+    # provision the Data Node certificates, set the renewal policy and finish,
+    # which restarts Graylog as the server (it then uses root_password_sha2).
     api("/api/ca/create", method="POST", body={"organization": "Graylog CA"})
     api("/api/generate", method="POST")
     api("/api/renewal_policy", method="POST",
@@ -102,6 +101,17 @@ def wait_datanode(timeout=1800):
     while time.time() < deadline:
         code, nodes = api("/api/data_nodes")
         if code == 200 and nodes and all(n.get("status") in ("PROVISIONED", "CONNECTED") for n in nodes):
+            return True
+        time.sleep(10)
+    return False
+
+
+def server_alive(timeout=600):
+    """Whether the Graylog server (not the preflight) answers with our password."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        code, answer = api("/api/system/lbstatus")
+        if code == 200:
             return True
         time.sleep(10)
     return False
@@ -146,6 +156,68 @@ def ldap_service():
         print(agent.SD_ERR + f"LDAP service configuration failed ({code}): {answer}", file=sys.stderr)
 
 
+# The Graylog input types, with the configuration the UI sends by default
+INPUTS = {
+    "syslog": [
+        ("Syslog UDP", "org.graylog2.inputs.syslog.udp.SyslogUDPInput", "UDP_PORT_SYSLOG", {
+            "bind_address": "0.0.0.0", "port": None, "recv_buffer_size": 262144,
+            "override_source": None, "force_rdns": False, "allow_override_date": True,
+            "store_full_message": False, "expand_structured_data": True}),
+        ("Syslog TCP", "org.graylog2.inputs.syslog.tcp.SyslogTCPInput", "TCP_PORT_SYSLOG", {
+            "bind_address": "0.0.0.0", "port": None, "recv_buffer_size": 262144,
+            "override_source": None, "force_rdns": False, "allow_override_date": True,
+            "store_full_message": False, "expand_structured_data": True,
+            "tls_cert_file": "", "tls_key_file": "", "tls_enable": False, "tls_key_password": ""}),
+    ],
+    "gelf": [
+        ("GELF UDP", "org.graylog2.inputs.gelf.udp.GELFUDPInput", "UDP_PORT_GELF", {
+            "bind_address": "0.0.0.0", "port": None, "override_source": None,
+            "decompress_size_limit": 8388608, "recv_buffer_size": 1048576}),
+        ("GELF TCP", "org.graylog2.inputs.gelf.tcp.GELFTCPInput", "TCP_PORT_GELF", {
+            "bind_address": "0.0.0.0", "port": None, "override_source": None,
+            "decompress_size_limit": 8388608,
+            "tls_cert_file": "", "tls_key_file": "", "tls_enable": False, "tls_key_password": ""}),
+    ],
+    "beats": [
+        ("Beats", "org.graylog.plugins.beats.Beats2Input", "TCP_PORT_BEATS", {
+            "bind_address": "0.0.0.0", "port": None, "recv_buffer_size": 1048576,
+            "no_beats_prefix": False, "override_source": None,
+            "tls_cert_file": "", "tls_key_file": "", "tls_enable": False, "tls_key_password": ""}),
+    ],
+}
+
+
+def configure_inputs():
+    """Create the enabled inputs that do not exist yet."""
+    code, existing = api("/api/system/inputs")
+    if code != 200:
+        print(agent.SD_ERR + f"cannot list the Graylog inputs ({code})", file=sys.stderr)
+        return
+    titles = {i.get("title") for i in (existing or {}).get("inputs", [])}
+    for service, definitions in INPUTS.items():
+        if os.environ.get(f"INGEST_{service.upper()}") != "true":
+            continue
+        for title, type_, port_var, configuration in definitions:
+            port = os.environ.get(port_var, "")
+            if not port or title in titles:
+                continue
+            config = dict(configuration, port=int(port))
+            code, answer = api("/api/system/inputs", method="POST",
+                               body={"title": title, "type": type_, "global": True, "configuration": config})
+            if code not in (200, 201):
+                print(agent.SD_ERR + f"cannot create the {title} input ({code}): {answer}", file=sys.stderr)
+
+
+def header_auth():
+    """Accept the oauth2-proxy user header (trusted header authentication)."""
+    if os.environ.get("SSO_ENABLED") != "true":
+        return
+    code, answer = api("/api/system/authentication/http-header-auth-config", method="PUT",
+                       body={"enabled": True, "username_header": "X-Forwarded-User"})
+    if code not in (200, 201, 204):
+        print(agent.SD_ERR + f"trusted header authentication failed ({code}): {answer}", file=sys.stderr)
+
+
 wait_http()
 if preflight():
     print("Data Node preflight started: the Graylog setup finishes on its own", file=sys.stderr)
@@ -154,4 +226,10 @@ if preflight():
     else:
         print(agent.SD_WARNING + "vm.max_map_count is too low for OpenSearch: set "
               "vm.max_map_count=262144 on the node, then save the settings again", file=sys.stderr)
-ldap_service()
+if server_alive():
+    ldap_service()
+    configure_inputs()
+    header_auth()
+else:
+    print(agent.SD_WARNING + "the Graylog server is not ready: directory sign-in, inputs and "
+          "single sign-on are applied at the next save", file=sys.stderr)

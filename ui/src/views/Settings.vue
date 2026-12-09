@@ -79,6 +79,117 @@
               class="mg-bottom"
               ref="user_domain"
             />
+            <!-- optional single sign-on through an NS8 identity provider -->
+            <h4 class="mg-bottom-sm">{{ $t("settings.sso") }}</h4>
+            <NsToggle
+              value="ssoEnabled"
+              :label="$t('settings.sso_enable')"
+              v-model="sso.enabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                <div class="mg-bottom-sm">{{ $t("settings.sso_tooltip") }}</div>
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <template v-if="sso.enabled">
+              <NsInlineNotification
+                v-if="!ssoProviders.length"
+                kind="warning"
+                :title="$t('settings.sso_no_providers')"
+                :showCloseButton="false"
+                class="mg-bottom"
+              />
+              <NsComboBox
+                v-model="sso.provider"
+                :title="$t('settings.sso_provider')"
+                :label="$t('settings.sso_select_provider')"
+                :options="ssoProviderOptions"
+                :invalid-message="$t(error.sso_provider)"
+                :disabled="stillLoading"
+                class="mg-bottom"
+                @change="sso.domain = ''"
+                ref="sso_provider"
+              />
+              <NsComboBox
+                v-if="sso.provider"
+                v-model="sso.domain"
+                :title="$t('settings.sso_domain')"
+                :label="$t('settings.sso_select_domain')"
+                :options="ssoDomainOptions"
+                :invalid-message="$t(error.sso_domain)"
+                :disabled="stillLoading"
+                class="mg-bottom"
+                ref="sso_domain"
+              />
+              <p class="mg-bottom">
+                {{ $t("settings.sso_callback") }}:
+                <code>{{ ssoCallbackUrl }}</code>
+              </p>
+            </template>
+            <!-- log ingestion -->
+            <h4 class="mg-bottom-sm">{{ $t("settings.ingestion") }}</h4>
+            <NsToggle
+              value="syslog"
+              :label="$t('settings.ingest_syslog')"
+              v-model="ingestion.syslog"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsToggle
+              value="gelf"
+              :label="$t('settings.ingest_gelf')"
+              v-model="ingestion.gelf"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsToggle
+              value="beats"
+              :label="$t('settings.ingest_beats')"
+              v-model="ingestion.beats"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <p v-if="ingestionEnabled" class="mg-bottom">
+              {{ $t("settings.ingestion_ports") }}:
+              <span v-if="ingestion.syslog"
+                >syslog {{ ports.syslog_tcp }}/tcp
+                {{ ports.syslog_udp }}/udp</span
+              >
+              <span v-if="ingestion.gelf">
+                · GELF {{ ports.gelf_tcp }}/tcp {{ ports.gelf_udp }}/udp</span
+              >
+              <span v-if="ingestion.beats">
+                · Beats {{ ports.beats_tcp }}/tcp</span
+              >
+            </p>
             <NsToggle
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
@@ -234,6 +345,18 @@ export default {
       opensearchProviders: [],
       userDomain: "",
       userDomains: [],
+      sso: {
+        enabled: false,
+        provider: "",
+        domain: "",
+      },
+      ssoProviders: [],
+      ingestion: {
+        syslog: false,
+        gelf: false,
+        beats: false,
+      },
+      ports: {},
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
@@ -248,6 +371,9 @@ export default {
         host: "",
         heapMb: "",
         opensearch_provider: "",
+        sso_provider: "",
+        sso_domain: "",
+        sso: "",
         lets_encrypt: "",
         http2https: "",
         getStatus: false,
@@ -262,6 +388,51 @@ export default {
         label: `${provider.label} (${provider.module})`,
         value: provider.id,
       }));
+    },
+    ssoProviderOptions() {
+      const options = this.ssoProviders.map((provider) => ({
+        name: provider.module,
+        label: `${provider.label} (${provider.module})`,
+        value: provider.id,
+      }));
+      // A saved provider that is stopped right now stays selectable
+      if (
+        this.sso.provider &&
+        !options.some((option) => option.value === this.sso.provider)
+      ) {
+        options.push({
+          name: this.sso.provider,
+          label: this.$t("settings.sso_provider_unavailable"),
+          value: this.sso.provider,
+        });
+      }
+      return options;
+    },
+    selectedSsoProvider() {
+      return this.ssoProviders.find(
+        (provider) => provider.id === this.sso.provider
+      );
+    },
+    ssoDomainOptions() {
+      const domains = this.selectedSsoProvider
+        ? [...this.selectedSsoProvider.domains]
+        : [];
+      if (this.sso.domain && !domains.includes(this.sso.domain)) {
+        domains.push(this.sso.domain);
+      }
+      return domains.map((domain) => ({
+        name: domain,
+        label: domain,
+        value: domain,
+      }));
+    },
+    ssoCallbackUrl() {
+      return "https://" + (this.host || "<host>") + "/oauth2/callback";
+    },
+    ingestionEnabled() {
+      return (
+        this.ingestion.syslog || this.ingestion.gelf || this.ingestion.beats
+      );
     },
     userDomainOptions() {
       const options = this.userDomains.map((domain) => ({
@@ -394,6 +565,16 @@ export default {
       this.opensearchProviders = config.opensearch_providers || [];
       this.userDomains = config.user_domains || [];
       this.userDomain = config.user_domain;
+      this.sso.enabled = config.sso ? config.sso.enabled : false;
+      this.sso.provider = config.sso ? config.sso.provider : "";
+      this.sso.domain = config.sso ? config.sso.domain : "";
+      this.ssoProviders = config.sso_providers || [];
+      this.ingestion = config.ingestion || {
+        syslog: false,
+        gelf: false,
+        beats: false,
+      };
+      this.ports = config.ingestion_ports || {};
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
@@ -417,6 +598,20 @@ export default {
       if (this.opensearchBackend === "external" && !this.opensearchProvider) {
         this.error.opensearch_provider = "common.required";
         isValidationOk = false;
+      }
+      if (this.sso.enabled) {
+        if (!this.sso.provider) {
+          this.error.sso_provider = "common.required";
+          isValidationOk = false;
+        }
+        if (!this.sso.domain) {
+          this.error.sso_domain = "common.required";
+          isValidationOk = false;
+        }
+        if (!this.isHttpToHttpsEnabled) {
+          this.error.sso = "settings.sso_https_required";
+          isValidationOk = false;
+        }
       }
       const heap = parseInt(this.heapMb, 10);
       if (
@@ -489,6 +684,8 @@ export default {
                 ? this.opensearchProvider
                 : "",
             user_domain: this.userDomain,
+            ingestion: this.ingestion,
+            sso: this.sso,
             lets_encrypt: this.isLetsEncryptEnabled,
             http2https: this.isHttpToHttpsEnabled,
           },
