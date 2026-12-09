@@ -23,6 +23,8 @@ GRAYLOG_VERSION=6.1.16
 GRAYLOG_DATANODE_VERSION=6.1.16
 # renovate: datasource=docker packageName=docker.io/library/mongo
 MONGO_VERSION=7.0.48
+# renovate: datasource=docker packageName=quay.io/oauth2-proxy/oauth2-proxy
+OAUTH2_PROXY_VERSION=v7.7.1
 
 # Create a new empty container image
 container=$(buildah from scratch)
@@ -45,15 +47,17 @@ buildah run \
 buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui/dist /ui
 # Setup the entrypoint, ask to reserve one TCP port with the label and set a rootless container
-# One port: Graylog web UI and API (ingestion ports come later)
+# TCP ports: web UI/API, SSO auth proxy, syslog, GELF, Beats
+# UDP ports: syslog, GELF
 # datanode-data (the log indexes) can be placed on an additional disk
 buildah config --entrypoint=/ \
-	--label="org.nethserver.authorizations=traefik@node:routeadm cluster:accountconsumer opensearch@any:consumer" \
-	--label="org.nethserver.tcp-ports-demand=1" \
+	--label="org.nethserver.authorizations=traefik@node:routeadm cluster:accountconsumer opensearch@any:consumer node:fwadm" \
+	--label="org.nethserver.tcp-ports-demand=5" \
+	--label="org.nethserver.udp-ports-demand=2" \
 	--label="org.nethserver.rootfull=0" \
 	--label="org.nethserver.min-core=3.20.1" \
 	--label="org.nethserver.volumes=datanode-data" \
-	--label="org.nethserver.images=docker.io/graylog/graylog:${GRAYLOG_VERSION} docker.io/graylog/graylog-datanode:${GRAYLOG_DATANODE_VERSION} docker.io/library/mongo:${MONGO_VERSION}" \
+	--label="org.nethserver.images=docker.io/graylog/graylog:${GRAYLOG_VERSION} docker.io/graylog/graylog-datanode:${GRAYLOG_DATANODE_VERSION} docker.io/library/mongo:${MONGO_VERSION} quay.io/oauth2-proxy/oauth2-proxy:${OAUTH2_PROXY_VERSION}" \
 	"${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"

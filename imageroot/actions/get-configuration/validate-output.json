@@ -69,6 +69,86 @@
             "items": {
                 "type": "string"
             }
+        },
+        "ingestion": {
+            "type": "object",
+            "properties": {
+                "syslog": {
+                    "type": "boolean"
+                },
+                "gelf": {
+                    "type": "boolean"
+                },
+                "beats": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "ingestion_ports": {
+            "type": "object",
+            "properties": {
+                "syslog_tcp": {
+                    "type": "string"
+                },
+                "syslog_udp": {
+                    "type": "string"
+                },
+                "gelf_tcp": {
+                    "type": "string"
+                },
+                "gelf_udp": {
+                    "type": "string"
+                },
+                "beats_tcp": {
+                    "type": "string"
+                }
+            }
+        },
+        "sso": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "type": "string"
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "sso_providers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "prefix": {
+                        "type": "string"
+                    },
+                    "domains": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
         }
     }
 }

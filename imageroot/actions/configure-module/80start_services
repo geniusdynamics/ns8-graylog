@@ -21,4 +21,15 @@ else
     systemctl --user enable graylog-datanode.service
 fi
 
+if [ "${SSO_ENABLED:-false}" = "true" ]; then
+    systemctl --user enable graylog-sso.service
+else
+    systemctl --user stop graylog-sso.service 2>/dev/null || true
+    systemctl --user disable graylog-sso.service 2>/dev/null || true
+fi
+
 systemctl --user restart graylog.service mongodb-app.service graylog-datanode.service graylog-app.service
+
+if [ "${SSO_ENABLED:-false}" = "true" ]; then
+    systemctl --user restart graylog-sso.service
+fi

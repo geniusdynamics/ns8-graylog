@@ -15,9 +15,21 @@ Check if graylog is installed correctly
 
 Check if graylog can be configured
     ${rc} =    Execute Command
-    ...    api-cli run module/${module_id}/configure-module --data '{"host":"${TEST_HOST}","http2https":false,"lets_encrypt":false,"datanode_heap_mb":1024}'
+    ...    api-cli run module/${module_id}/configure-module --data '{"host":"${TEST_HOST}","http2https":false,"lets_encrypt":false,"datanode_heap_mb":1024,"ingestion":{"syslog":true,"gelf":true,"beats":false}}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+
+Check if the ingestion ports are published
+    # The pod publishes the allocated ports of the enabled inputs, opened in the firewall
+    ${output}  ${rc} =    Execute Command    bash -c 'runagent -m ${module_id} env | grep -E "^TCP_PORT_SYSLOG=|^UDP_PORT_SYSLOG=|^TCP_PORT_GELF=|^UDP_PORT_GELF=|^TCP_PORT_BEATS="'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    ${env} =    Evaluate    dict(line.split("=", 1) for line in """${output}""".strip().splitlines())    modules=json
+    ${sockets} =    Execute Command    ss -lntu
+    ...    return_rc=True
+    FOR    ${port}    IN    ${env}[TCP_PORT_SYSLOG]    ${env}[UDP_PORT_SYSLOG]    ${env}[TCP_PORT_GELF]    ${env}[UDP_PORT_GELF]
+        Should Contain    ${sockets}    :${port}${SPACE}
+    END
 
 Check if graylog configuration reads back
     ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-configuration --data '{}'

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Open the firewall (public service) for the enabled log ingestion ports.
+
+import json
+import os
+
+import agent
+
+json.load(sys.stdin)
+
+ports = []
+if os.environ.get("INGEST_SYSLOG") == "true":
+    ports += [os.environ["TCP_PORT_SYSLOG"] + "/tcp", os.environ["UDP_PORT_SYSLOG"] + "/udp"]
+if os.environ.get("INGEST_GELF") == "true":
+    ports += [os.environ["TCP_PORT_GELF"] + "/tcp", os.environ["UDP_PORT_GELF"] + "/udp"]
+if os.environ.get("INGEST_BEATS") == "true":
+    ports += [os.environ["TCP_PORT_BEATS"] + "/tcp"]
+
+if ports:
+    agent.assert_exp(agent.add_public_service(os.environ["MODULE_ID"], ports, replace_ports=True))
+else:
+    # Close the ports of a previously enabled ingestion
+    agent.remove_public_service(os.environ["MODULE_ID"])
