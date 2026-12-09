@@ -39,7 +39,8 @@ The initial `admin` password and the other secrets are in
     runagent -m graylog1 cat state/passwords.env
 
 `vm.max_map_count` must be at least 262144 on the node for OpenSearch; a
-rootless module cannot set it, so the module warns when it is too low.
+rootless module cannot set it, so the module warns when it is too low (the
+Data Node then cannot start, and Graylog keeps showing its Data Node preflight).
 
 ## Get the configuration
 
