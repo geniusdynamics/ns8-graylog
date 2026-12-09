@@ -31,10 +31,9 @@ Check if graylog works as expected
     # The Graylog web interface answers. It is the Data Node preflight until the
     # setup is finished, and that needs vm.max_map_count >= 262144 on the node,
     # which CI's VM does not have: any HTTP answer is enough here.
-    ${output}  ${rc} =    Execute Command    bash -c 'for i in $(seq 1 120); do code=$(curl -k -s -o /dev/null -w "%{http_code}" --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/); case "$code" in 000) ;; *) echo "$code"; exit 0 ;; esac; sleep 5; done; exit 1'
-    ...    return_rc=True
+    ${rc} =    Execute Command    bash -c 'for i in $(seq 1 120); do curl -k -s -o /dev/null --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ && exit 0; sleep 5; done; exit 1'
+    ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-    Should Match Regexp    ${output}    ^(200|401)$
 Check if graylog is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False

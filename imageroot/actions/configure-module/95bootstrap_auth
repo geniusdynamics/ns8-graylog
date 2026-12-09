@@ -31,7 +31,7 @@ admin_password = passwords.get("GRAYLOG_INITIAL_ADMIN_PASSWORD", "")
 base_url = "http://127.0.0.1:" + os.environ["TCP_PORT"]
 
 
-def api(path, method="GET", body=None, password=None, opener=None):
+def api(path, method="GET", body=None, password=None, opener=None, attempts=6):
     password = password if password is not None else admin_password
     data = None
     headers = {}
@@ -41,14 +41,20 @@ def api(path, method="GET", body=None, password=None, opener=None):
     if password is not None:
         token = base64.b64encode(f"admin:{password}".encode()).decode()
         headers["Authorization"] = "Basic " + token
-    req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
     opener = opener or urllib.request.build_opener()
-    try:
-        with opener.open(req, timeout=300) as resp:
-            payload = resp.read().decode("utf-8", "replace")
-        return resp.status, (json.loads(payload) if payload.strip() else None)
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", "replace")
+    for attempt in range(attempts):
+        req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
+        try:
+            with opener.open(req, timeout=300) as resp:
+                payload = resp.read().decode("utf-8", "replace")
+            return resp.status, (json.loads(payload) if payload.strip() else None)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8", "replace")
+        except (ConnectionError, urllib.error.URLError, OSError):
+            # The preflight restarts its HTTP server between steps
+            if attempt == attempts - 1:
+                raise
+            time.sleep(5)
 
 
 def wait_http(timeout=900):
