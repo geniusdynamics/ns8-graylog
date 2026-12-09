@@ -25,6 +25,7 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/graylog-datanode.pid \
     --cidfile %t/graylog-datanode.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/graylog.pod-id --replace -d --name graylog-datanode \
     --ulimit memlock=-1 --ulimit nofile=65536:65536 \
+    --env-file=%S/state/datanode.env \
     --env=GRAYLOG_DATANODE_PASSWORD_SECRET \
     --volume datanode-data:/var/lib/graylog-datanode:Z \
     ${GRAYLOG_DATANODE_IMAGE}

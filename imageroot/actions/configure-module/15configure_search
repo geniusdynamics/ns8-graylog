@@ -61,6 +61,6 @@ if backend == "external":
     })
     agent.set_env("DATANODE_ENABLED", "false")
 else:
-    if os.path.exists("graylog-search.env"):
-        os.unlink("graylog-search.env")
+    # The file is always mounted by graylog-app.service: keep it empty
+    agent.write_envfile("graylog-search.env", {})
     agent.set_env("DATANODE_ENABLED", "true")

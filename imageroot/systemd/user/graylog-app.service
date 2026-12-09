@@ -19,9 +19,12 @@ Restart=always
 RestartSec=10
 TimeoutStopSec=120
 ExecStartPre=/bin/rm -f %t/graylog-app.pid %t/graylog-app.ctr-id
+# Reads state/graylog.env: the GRAYLOG_* settings are forwarded to the container
 ExecStart=/usr/bin/podman run --conmon-pidfile %t/graylog-app.pid \
     --cidfile %t/graylog-app.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/graylog.pod-id --replace -d --name graylog-app \
+    --env-file=%S/state/graylog.env \
+    --env-file=%S/state/graylog-search.env \
     --env=GRAYLOG_PASSWORD_SECRET --env=GRAYLOG_ROOT_PASSWORD_SHA2 \
     --volume graylog-data:/usr/share/graylog/data:Z \
     ${GRAYLOG_IMAGE}

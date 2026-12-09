@@ -32,7 +32,6 @@ Check if graylog works as expected
     ${rc} =    Execute Command    bash -c 'for i in $(seq 1 120); do curl -k -s -o /dev/null -f --resolve ${TEST_HOST}:443:127.0.0.1 https://${TEST_HOST}/ && exit 0; sleep 5; done; exit 1'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-
 Check if graylog is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False

@@ -63,6 +63,15 @@ def wait_http(timeout=900):
     raise TimeoutError("Graylog does not answer")
 
 
+def max_map_count_ok():
+    """OpenSearch needs vm.max_map_count >= 262144; a rootless module cannot set it."""
+    try:
+        with open("/proc/sys/vm/max_map_count") as f:
+            return int(f.read().strip()) >= 262144
+    except (OSError, ValueError):
+        return False
+
+
 def preflight():
     """Configure the Data Node once; returns True when it was just configured."""
     if os.environ.get("DATANODE_ENABLED", "true") != "true":
@@ -133,5 +142,9 @@ def ldap_service():
 wait_http()
 if preflight():
     print("Data Node preflight started: the Graylog setup finishes on its own", file=sys.stderr)
-    wait_datanode()
+    if max_map_count_ok():
+        wait_datanode()
+    else:
+        print(agent.SD_WARNING + "vm.max_map_count is too low for OpenSearch: set "
+              "vm.max_map_count=262144 on the node, then save the settings again", file=sys.stderr)
 ldap_service()
