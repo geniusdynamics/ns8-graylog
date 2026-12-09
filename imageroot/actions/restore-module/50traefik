@@ -18,5 +18,15 @@ configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='conf
     "http2https": renv["TRAEFIK_HTTP2HTTPS"] == "True",
     "lets_encrypt": False,
     "datanode_heap_mb": int(renv.get("DATANODE_HEAP_MB", 1024)),
+    "ingestion": {
+        "syslog": os.environ.get("INGEST_SYSLOG") == "true",
+        "gelf": os.environ.get("INGEST_GELF") == "true",
+        "beats": os.environ.get("INGEST_BEATS") == "true",
+    },
+    "sso": {
+        "enabled": os.environ.get("SSO_ENABLED") == "true",
+        "provider": os.environ.get("SSO_PROVIDER", ""),
+        "domain": os.environ.get("SSO_DOMAIN", ""),
+    },
 })
 agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")

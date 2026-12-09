@@ -14,6 +14,7 @@ import os
 import sys
 
 import agent
+import graylog_sso
 
 config = {}
 config["host"] = os.getenv("TRAEFIK_HOST", "")
@@ -22,6 +23,21 @@ config["lets_encrypt"] = agent.get_route(os.environ["MODULE_ID"]).get("lets_encr
 config["datanode_heap_mb"] = int(os.getenv("DATANODE_HEAP_MB", "1024"))
 config["opensearch_backend"] = os.getenv("OPENSEARCH_BACKEND", "builtin")
 config["user_domain"] = os.getenv("USER_DOMAIN", "")
+config["ingestion"] = {
+    "syslog": os.getenv("INGEST_SYSLOG", "false") == "true",
+    "gelf": os.getenv("INGEST_GELF", "false") == "true",
+    "beats": os.getenv("INGEST_BEATS", "false") == "true",
+}
+config["ingestion_ports"] = {
+    "syslog_tcp": os.getenv("TCP_PORT_SYSLOG", ""),
+    "syslog_udp": os.getenv("UDP_PORT_SYSLOG", ""),
+    "gelf_tcp": os.getenv("TCP_PORT_GELF", ""),
+    "gelf_udp": os.getenv("UDP_PORT_GELF", ""),
+    "beats_tcp": os.getenv("TCP_PORT_BEATS", ""),
+}
+# The saved single sign-on choice (never the secrets) and the NS8 IdPs
+config["sso"] = graylog_sso.public()
+config["sso_providers"] = graylog_sso.providers()
 
 # Discover the OpenSearch providers (ns8-opensearch) and the user domains
 rdb = agent.redis_connect(use_replica=True)

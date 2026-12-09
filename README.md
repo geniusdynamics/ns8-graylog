@@ -42,6 +42,27 @@ The initial `admin` password and the other secrets are in
 rootless module cannot set it, so the module warns when it is too low (the
 Data Node then cannot start, and Graylog keeps showing its Data Node preflight).
 
+## Log ingestion
+
+Syslog (TCP and UDP), GELF (TCP and UDP) and Beats (TCP) inputs can be enabled
+in the settings. The module reserves their ports, publishes them on the node,
+opens them in the firewall and creates the Graylog inputs. Send logs to
+`<node address>:<port>`; the ports are shown on the Settings page (and by
+`get-configuration`, in `ingestion_ports`).
+
+## Single sign-on (optional)
+
+The Graylog web interface can sign users in through an NS8 identity provider
+(`ns8-idp`, Keycloak, LemonLDAP::NG): `oauth2-proxy` handles the OIDC flow,
+and Graylog accepts its user header (trusted header authentication). Choose the
+provider and the user domain in the settings; the module registers its OIDC
+client on the IdP and configures both sides. It requires HTTP to HTTPS
+redirection.
+
+Graylog matches the header user against its own accounts: the user must exist
+in Graylog first (for example after a directory sign-in). The local `admin`
+account always remains available for recovery.
+
 ## Get the configuration
 
     api-cli run get-configuration --agent module/graylog1

@@ -17,6 +17,9 @@ Before=mongodb-app.service graylog-datanode.service graylog-app.service
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
 EnvironmentFile=-%S/state/environment
+# Written by configure-module/07ports: the publish options of the enabled
+# SSO proxy and log ingestion ports
+EnvironmentFile=-%S/state/graylog-runtime.env
 Restart=always
 TimeoutStopSec=120
 ExecStartPre=/bin/rm -f %t/graylog.pid %t/graylog.pod-id
@@ -24,6 +27,7 @@ ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/graylog.pid \
     --pod-id-file %t/graylog.pod-id \
     --name graylog \
     --publish 127.0.0.1:${TCP_PORT}:9000 \
+    $GRAYLOG_PUBLISH_SSO \
     $GRAYLOG_PUBLISH_INGEST \
     --replace
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/graylog.pod-id

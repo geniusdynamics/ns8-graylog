@@ -57,6 +57,40 @@
             "type": "string",
             "maxLength": 253,
             "description": "NS8 user domain (AD or LDAP) whose users sign in to Graylog"
+        },
+        "ingestion": {
+            "type": "object",
+            "title": "Log ingestion",
+            "additionalProperties": false,
+            "properties": {
+                "syslog": {
+                    "type": "boolean"
+                },
+                "gelf": {
+                    "type": "boolean"
+                },
+                "beats": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "sso": {
+            "type": "object",
+            "title": "Single sign-on (OIDC proxy)",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "provider": {
+                    "type": "string",
+                    "maxLength": 128
+                },
+                "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                }
+            }
         }
     }
 }

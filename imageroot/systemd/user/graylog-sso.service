@@ -1,0 +1,50 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# oauth2-proxy in front of Graylog: OIDC sign-in against an NS8 identity
+# provider, then Graylog's trusted header authentication (X-Forwarded-User).
+# Started only when single sign-on is enabled (configure-module/88configure_sso).
+
+[Unit]
+Description=Podman graylog-sso.service
+BindsTo=graylog.service
+After=graylog.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/oidc.env
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/graylog-sso.pid %t/graylog-sso.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/graylog-sso.pid \
+    --cidfile %t/graylog-sso.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/graylog.pod-id --replace -d --name graylog-sso \
+    ${OAUTH2_PROXY_IMAGE} \
+    --provider=oidc \
+    --oidc-issuer-url=${ISSUER_URL} \
+    --client-id=${CLIENT_ID} \
+    --client-secret=${CLIENT_SECRET} \
+    --cookie-secret=${COOKIE_SECRET} \
+    --cookie-secure=true \
+    --cookie-samesite=lax \
+    --email-domain=* \
+    --http-address=0.0.0.0:4180 \
+    --upstream=http://127.0.0.1:9000 \
+    --redirect-url=https://${TRAEFIK_HOST}/oauth2/callback \
+    --pass-user-headers=true \
+    --set-xauthrequest=true \
+    --reverse-proxy=true \
+    --skip-provider-button=true \
+    --skip-auth-route=^/api/.*
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/graylog-sso.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/graylog-sso.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/graylog-sso.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

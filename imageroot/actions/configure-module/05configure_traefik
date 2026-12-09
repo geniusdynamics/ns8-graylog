@@ -6,28 +6,32 @@
 #
 
 import json
-import sys
-import agent
 import os
+import sys
+
+import agent
 
 # Try to parse the stdin as JSON.
 # If parsing fails, output everything to stderr
 data = json.load(sys.stdin)
 
-# Setup default values
-host = data["host"]
+host = data["host"].strip()
 h2hs = data.get("http2https", True)
+le = data.get("lets_encrypt", False)
+sso = data.get("sso") or {}
 
-# Configure Traefik route for API
-set_route_data = {
-    'instance': os.environ['MODULE_ID'],
-    'url':  'http://127.0.0.1:' + os.environ["TCP_PORT"],
-    'host': host,
-    'http2https': h2hs,
-    'lets_encrypt_check': True,
-    'lets_encrypt_cleanup': True,
-}
-if 'lets_encrypt' in data:
-    set_route_data['lets_encrypt'] = data['lets_encrypt']
+# With single sign-on, Traefik reaches the oauth2-proxy in front of Graylog
+if sso.get("enabled") and os.environ.get("TCP_PORT_SSO"):
+    target_port = os.environ["TCP_PORT_SSO"]
+else:
+    target_port = os.environ["TCP_PORT"]
 
-agent.set_route(set_route_data)
+agent.set_route({
+    "instance": os.environ["MODULE_ID"],
+    "url": "http://127.0.0.1:" + target_port,
+    "host": host,
+    "http2https": h2hs,
+    "lets_encrypt": le,
+    "lets_encrypt_check": True,
+    "lets_encrypt_cleanup": True,
+})
