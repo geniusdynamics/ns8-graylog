@@ -42,8 +42,9 @@ def api(path, method="GET", body=None, password=None, opener=None):
         token = base64.b64encode(f"admin:{password}".encode()).decode()
         headers["Authorization"] = "Basic " + token
     req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
+    opener = opener or urllib.request.build_opener()
     try:
-        with (opener or urllib.request).open(req, timeout=300) as resp:
+        with opener.open(req, timeout=300) as resp:
             payload = resp.read().decode("utf-8", "replace")
         return resp.status, (json.loads(payload) if payload.strip() else None)
     except urllib.error.HTTPError as e:
