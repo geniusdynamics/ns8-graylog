@@ -92,3 +92,14 @@ and the `mongodb-data`, `datanode-data` and `graylog-data` volumes.
     ./test-module.sh <NODE_ADDR> ghcr.io/geniusdynamics/graylog:latest
 
 The tests are made using [Robot Framework](https://robotframework.org/).
+
+## Metrics
+
+`imageroot/bin/export-metrics` exports Prometheus metrics through the NS8 node
+exporter (run every 5 minutes, no HTTP port is opened): `graylog_module_info`,
+`graylog_module_configured`, `graylog_containers_running` and
+`graylog_containers_total`.
+
+Metrics are on by default. Disable them per instance with
+`redis-exec HSET module/<module_id>/metrics enabled 0`, re-enable with
+`enabled 1`; `METRICS_ENABLED=0` in the module environment also disables them.
