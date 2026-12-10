@@ -18,11 +18,11 @@ reponame="graylog"
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.36.0
 # renovate: datasource=docker packageName=docker.io/graylog/graylog
-GRAYLOG_VERSION=6.1.16
+GRAYLOG_VERSION=6.3.15
 # renovate: datasource=docker packageName=docker.io/graylog/graylog-datanode
-GRAYLOG_DATANODE_VERSION=6.1.16
+GRAYLOG_DATANODE_VERSION=6.3.15
 # renovate: datasource=docker packageName=docker.io/library/mongo
-MONGO_VERSION=7.0.48
+MONGO_VERSION=7.0.50
 # renovate: datasource=docker packageName=quay.io/oauth2-proxy/oauth2-proxy
 OAUTH2_PROXY_VERSION=v7.7.1
 
